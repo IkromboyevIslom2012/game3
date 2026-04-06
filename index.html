@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ULTRA PUZZLE PRO 2026</title>
+    <style>
+        /* =========================================
+           1. CSS - DIZAYN (O'ZGARISHSIZ)
+           =========================================
+        */
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent: #38bdf8;
+            --text-main: #f1f5f9;
+            --tile-bg: #1e293b;
+            --tile-text: #ffffff;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        body.light-mode {
+            --bg-color: #f8fafc;
+            --card-bg: rgba(255, 255, 255, 0.9);
+            --accent: #0284c7;
+            --text-main: #0f172a;
+            --tile-bg: #e2e8f0;
+            --tile-text: #1e293b;
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.5s ease;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #canvas-bg {
+            position: fixed; top: 0; left: 0; z-index: -1;
+            width: 100%; height: 100%; pointer-events: none;
+        }
+
+        .app-container {
+            width: 100%; max-width: 1100px;
+            padding: 40px 20px;
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .app-container { grid-template-columns: 1fr; }
+        }
+
+        .game-section {
+            display: flex; flex-direction: column; align-items: center;
+            background: var(--card-bg);
+            padding: 30px; border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .puzzle-board {
+            position: relative;
+            background: #020617;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            display: grid;
+            gap: 4px;
+            padding: 4px;
+        }
+
+        .tile {
+            position: relative;
+            background-color: var(--tile-bg);
+            color: var(--tile-text);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; font-weight: 800;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 8px;
+            background-size: cover;
+        }
+
+        .tile:hover {
+            filter: brightness(1.2);
+            transform: scale(1.02);
+            z-index: 5;
+        }
+
+        .tile.empty {
+            background: transparent !important;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        .sidebar { display: flex; flex-direction: column; gap: 20px; }
+        .card {
+            background: var(--card-bg);
+            padding: 25px; border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .stat-box {
+            text-align: center; background: rgba(0,0,0,0.2);
+            padding: 15px; border-radius: 15px;
+        }
+        .stat-label { font-size: 12px; text-transform: uppercase; opacity: 0.7; }
+        .stat-value { font-size: 24px; font-weight: bold; color: var(--accent); }
+
+        .btn {
+            width: 100%; padding: 15px; border: none; border-radius: 12px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            transition: all 0.3s; margin-bottom: 10px;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+
+<div class="app-container">
+    <div class="game-section">
+        <div style="margin-bottom: 20px; text-align: center;">
+            <h1 id="title-main" style="font-size: 2.5rem; letter-spacing: -1px;">PUZZLE MASTER <span style="color: var(--accent)">PRO</span></h1>
+            <p style="opacity: 0.6;">Aqlingizni sinab ko'ring - 2026</p>
+        </div>
+
+        <div id="puzzle-board" class="puzzle-board"></div>
+
+        <div style="margin-top: 30px; display: flex; gap: 15px; width: 100%;">
+            <input type="file" id="image-upload" hidden accept="image/*">
+            <button class="btn btn-outline" onclick="document.getElementById('image-upload').click()">🖼️ Rasm yuklash</button>
+            <button class="btn btn-primary" onclick="game.shuffle()">🎲 Aralashtirish</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="card">
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Yurishlar</div>
+                    <div id="move-count" class="stat-value">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Vaqt</div>
+                    <div id="timer" class="stat-value">00:00</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Sozlamalar</h3>
+            <div style="margin-top: 15px;">
+                <label>Qiyinchilik: <span id="difficulty-val">4x4</span></label>
+                <input type="range" id="difficulty-range" min="3" max="8" value="4" style="width: 100%; margin: 10px 0;">
+                
+                <label>Mavzu:</label>
+                <div style="display: flex; gap: 5px; margin-top: 5px;">
+                    <button onclick="setTheme('dark')" style="flex: 1; height: 30px; background: #0f172a; border-radius: 5px; cursor: pointer;"></button>
+                    <button onclick="setTheme('light')" style="flex: 1; height: 30px; background: #f8fafc; border-radius: 5px; cursor: pointer;"></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Top Natijalar</h3>
+            <div id="leaderboard" style="margin-top: 10px; font-size: 14px; opacity: 0.8;">
+                Hozircha natijalar yo'q.
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* =========================================
+       2. JAVASCRIPT - TUZATILGAN LOGIKA
+       =========================================
+    */
+
+    // --- Audio Engine ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+        if(!audioCtx) audioCtx = new AudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+
+        if(type === 'slide') {
+            osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        } else if(type === 'win') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(523, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(659, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        }
+        osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+    }
+
+    // --- Particles ---
+    const canvas = document.getElementById('canvas-bg');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    function initParticles() {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        particles = [];
+        for(let i=0; i<50; i++) particles.push({
+            x: Math.random()*canvas.width, y: Math.random()*canvas.height,
+            vx: (Math.random()-0.5), vy: (Math.random()-0.5), size: Math.random()*2
+        });
+    }
+    function animateParticles() {
+        ctx.clearRect(0,0,canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy;
+            if(p.x<0 || p.x>canvas.width) p.vx*=-1;
+            if(p.y<0 || p.y>canvas.height) p.vy*=-1;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+        });
+        requestAnimationFrame(animateParticles);
+    }
+
+    // --- Game Engine ---
+    class PuzzleEngine {
+        constructor() {
+            this.size = 4;
+            this.tiles = []; 
+            this.moves = 0;
+            this.timer = 0;
+            this.timerInterval = null;
+            this.isStarted = false;
+            this.imageUrl = null;
+            this.board = document.getElementById('puzzle-board');
+            this.init();
+        }
+
+        init() {
+            this.resetTiles();
+            this.render();
+            this.setupListeners();
+        }
+
+        setupListeners() {
+            document.getElementById('difficulty-range').oninput = (e) => {
+                this.size = parseInt(e.target.value);
+                document.getElementById('difficulty-val').innerText = `${this.size}x${this.size}`;
+                this.reset();
+            };
+            document.getElementById('image-upload').onchange = (e) => {
+                const file = e.target.files[0];
+                if(file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => { this.imageUrl = ev.target.result; this.render(); };
+                    reader.readAsDataURL(file);
+                }
+            };
+        }
+
+        resetTiles() {
+            this.tiles = Array.from({length: this.size * this.size}, (_, i) => i);
+        }
+
+        reset() {
+            this.moves = 0; this.timer = 0; this.isStarted = false;
+            clearInterval(this.timerInterval);
+            document.getElementById('move-count').innerText = '0';
+            document.getElementById('timer').innerText = '00:00';
+            this.resetTiles();
+            this.render();
+        }
+
+        render() {
+            this.board.innerHTML = '';
+            this.board.style.gridTemplateColumns = `repeat(${this.size}, 1fr)`;
+            const bSize = Math.min(window.innerWidth - 40, 500);
+            this.board.style.width = bSize + 'px';
+            this.board.style.height = bSize + 'px';
+
+            this.tiles.forEach((val, idx) => {
+                const tile = document.createElement('div');
+                tile.className = 'tile';
+                if(val === this.size * this.size - 1) {
+                    tile.classList.add('empty');
+                } else {
+                    if(this.imageUrl) {
+                        tile.style.backgroundImage = `url(${this.imageUrl})`;
+                        tile.style.backgroundSize = `${this.size * 100}%`;
+                        const r = Math.floor(val / this.size);
+                        const c = val % this.size;
+                        tile.style.backgroundPosition = `${(c/(this.size-1))*100}% ${(r/(this.size-1))*100}%`;
+                    } else {
+                        tile.innerText = val + 1;
+                    }
+                    tile.onclick = () => this.handleMove(idx);
+                }
+                this.board.appendChild(tile);
+            });
+        }
+
+        shuffle() {
+            this.isStarted = true;
+            this.moves = 0; this.timer = 0;
+            this.startTimer();
+            // 200 ta tasodifiy surish (doim yechiladigan qilish uchun)
+            for(let i=0; i<200; i++) {
+                const emptyIdx = this.tiles.indexOf(this.size * this.size - 1);
+                const n = this.getNeighbors(emptyIdx);
+                const rand = n[Math.floor(Math.random()*n.length)];
+                [this.tiles[emptyIdx], this.tiles[rand]] = [this.tiles[rand], this.tiles[emptyIdx]];
+            }
+            this.render();
+        }
+
+        getNeighbors(idx) {
+            const n = [];
+            const r = Math.floor(idx/this.size), c = idx%this.size;
+            if(r>0) n.push(idx-this.size);
+            if(r<this.size-1) n.push(idx+this.size);
+            if(c>0) n.push(idx-1);
+            if(c<this.size-1) n.push(idx+1);
+            return n;
+        }
+
+        handleMove(idx) {
+            if(!this.isStarted) return;
+            const emptyIdx = this.tiles.indexOf(this.size * this.size - 1);
+            if(this.getNeighbors(emptyIdx).includes(idx)) {
+                [this.tiles[emptyIdx], this.tiles[idx]] = [this.tiles[idx], this.tiles[emptyIdx]];
+                this.moves++;
+                document.getElementById('move-count').innerText = this.moves;
+                playSound('slide');
+                this.render();
+                this.checkWin();
+            }
+        }
+
+        startTimer() {
+            clearInterval(this.timerInterval);
+            this.timerInterval = setInterval(() => {
+                this.timer++;
+                const m = Math.floor(this.timer/60).toString().padStart(2,'0');
+                const s = (this.timer%60).toString().padStart(2,'0');
+                document.getElementById('timer').innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        checkWin() {
+            if(this.tiles.every((v, i) => v === i)) {
+                this.isStarted = false;
+                clearInterval(this.timerInterval);
+                playSound('win');
+                setTimeout(() => alert("Tabriklaymiz! G'alaba!"), 300);
+            }
+        }
+    }
+
+    const game = new PuzzleEngine();
+    window.onload = () => { initParticles(); animateParticles(); };
+    function setTheme(t) { document.body.className = t + '-mode'; }
+</script>
+</body>
+</html>
